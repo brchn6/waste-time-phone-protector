@@ -1,6 +1,6 @@
 # Waste Time Phone Protector - design
 
-Date: 2026-12-10. Status: draft, waiting for Bar's approval.
+Date: 2026-12-10. Status: approved by Bar 2026-12-10; built as v0.1. Later addition (Bar): raising the limit above 20 min needs 3 solved puzzles.
 
 ## Intent
 
