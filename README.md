@@ -16,6 +16,10 @@ A tiny Android app that stops YouTube scrolling in Brave. Long videos from creat
 
 The app screen shows protection status, today's minutes, the limit, and the last 7 days.
 
+## Download
+
+Grab the APK from the [Releases](https://github.com/brchn6/waste-time-phone-protector/releases) page, copy it to your phone and open it (allow "Install unknown apps" for your file manager when asked). Then turn the service on (below).
+
 ## Not covered (by design)
 
 Other browsers (Chrome, Samsung Internet), the YouTube app, picture-in-picture windows, and audio that keeps playing after you leave. The protection can always be switched off in Settings or over adb: it guards against the bored, impulsive moment, not a planned bypass.
