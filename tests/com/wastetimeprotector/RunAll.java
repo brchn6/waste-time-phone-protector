@@ -6,6 +6,7 @@ public final class RunAll {
         UrlRulesTest.run();
         BudgetTest.run();
         GuardBrainTest.run();
+        ChallengeTest.run();
         System.out.println(T.failures == 0 ? "PASS " + T.passes : "FAIL " + T.failures + " (passed " + T.passes + ")");
         System.exit(T.failures == 0 ? 0 : 1);
     }

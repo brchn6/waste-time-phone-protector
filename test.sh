@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 JAVA_HOME="${JAVA_HOME:-/home/barc/tools/jdk17}"
 SRC=java/com/wastetimeprotector
 PURE=()
-for f in UrlRules Store Budget GuardBrain; do
+for f in UrlRules Store Budget GuardBrain Challenge; do
     if [ -f "$SRC/$f.java" ]; then PURE+=("$SRC/$f.java"); fi
 done
 rm -rf out/test && mkdir -p out/test
