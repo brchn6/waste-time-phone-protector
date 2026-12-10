@@ -1,0 +1,205 @@
+package com.wastetimeprotector;
+
+import android.accessibilityservice.AccessibilityService;
+import android.content.Context;
+import android.graphics.PixelFormat;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/**
+ * The screens drawn over Brave: pause, lock, Shorts block, and the small
+ * time-left pill. All are TYPE_ACCESSIBILITY_OVERLAY (no permission needed)
+ * and never take focus, so Brave stays the active window underneath.
+ */
+final class Overlays {
+    static final int PAUSE_COUNTDOWN_S = 10;
+    static final int WARN_SECONDS = 180;
+
+    private static final int BG = 0xF2121212;
+    private static final int FG = 0xFFFFFFFF;
+    private static final int MUTED = 0xFFB0B0B0;
+    private static final int RED = 0xFFC62828;
+    private static final int OK = 0xFF2E7D32;
+    private static final int WARN = 0xFFF9A825;
+
+    enum Mode { NONE, PAUSE, LOCK, SHORTS }
+
+    private final AccessibilityService svc;
+    private final WindowManager wm;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private View full;
+    private Mode mode = Mode.NONE;
+    private TextView pill;
+
+    Overlays(AccessibilityService svc) {
+        this.svc = svc;
+        this.wm = (WindowManager) svc.getSystemService(Context.WINDOW_SERVICE);
+    }
+
+    Mode mode() { return mode; }
+
+    void showPause(int remainingMin, Runnable onPass, Runnable onBored) {
+        if (mode == Mode.PAUSE) return;
+        hidePill();
+        LinearLayout box = column();
+        box.addView(text("Why are you here?", 28, FG));
+        box.addView(text(remainingMin + " minutes of YouTube left today", 16, MUTED));
+        TextView wait = text("Wait " + PAUSE_COUNTDOWN_S, 18, WARN);
+        box.addView(wait);
+        Button video = button("A specific video", OK);
+        Button creator = button("A creator I follow", OK);
+        Button bored = button("Just bored", RED);
+        Button[] reasons = {video, creator};
+        for (Button b : reasons) { b.setEnabled(false); b.setAlpha(0.4f); box.addView(b); }
+        box.addView(bored);
+        video.setOnClickListener(v -> { hideFull(); onPass.run(); });
+        creator.setOnClickListener(v -> { hideFull(); onPass.run(); });
+        bored.setOnClickListener(v -> { hideFull(); onBored.run(); });
+        showFull(box, Mode.PAUSE);
+        final int[] left = {PAUSE_COUNTDOWN_S};
+        handler.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (mode != Mode.PAUSE) return;
+                left[0]--;
+                if (left[0] > 0) {
+                    wait.setText("Wait " + left[0]);
+                    handler.postDelayed(this, 1000);
+                } else {
+                    wait.setText("Pick your reason");
+                    for (Button b : reasons) { b.setEnabled(true); b.setAlpha(1f); }
+                }
+            }
+        }, 1000);
+    }
+
+    void showLock(Runnable onLeave) {
+        if (mode == Mode.LOCK) return;
+        hidePill();
+        LinearLayout box = column();
+        box.addView(text("YouTube is locked until tomorrow", 26, FG));
+        Button leave = button("Leave", RED);
+        leave.setOnClickListener(v -> { hideFull(); onLeave.run(); });
+        box.addView(leave);
+        showFull(box, Mode.LOCK);
+    }
+
+    void showShorts(Runnable onLeave) {
+        if (mode == Mode.SHORTS) return;
+        hidePill();
+        LinearLayout box = column();
+        box.addView(text("Shorts are blocked", 26, FG));
+        Button leave = button("Leave", RED);
+        leave.setOnClickListener(v -> { hideFull(); onLeave.run(); });
+        box.addView(leave);
+        showFull(box, Mode.SHORTS);
+    }
+
+    void showPill(int remainingSeconds) {
+        hideFull();
+        String label = remainingSeconds >= 60 ? (remainingSeconds / 60) + "m" : remainingSeconds + "s";
+        if (pill == null) {
+            pill = new TextView(svc);
+            pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            pill.setTextColor(FG);
+            pill.setPadding(dp(10), dp(4), dp(10), dp(4));
+            WindowManager.LayoutParams p = new WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                    PixelFormat.TRANSLUCENT);
+            p.gravity = Gravity.TOP | Gravity.END;
+            p.x = dp(12);
+            p.y = dp(96);
+            wm.addView(pill, p);
+        }
+        pill.setText(label);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(12));
+        bg.setColor(remainingSeconds <= WARN_SECONDS ? RED : 0xCC333333);
+        pill.setBackground(bg);
+    }
+
+    void hideAll() {
+        hideFull();
+        hidePill();
+    }
+
+    private void hidePill() {
+        if (pill != null) { wm.removeView(pill); pill = null; }
+    }
+
+    private void hideFull() {
+        if (full != null) { wm.removeView(full); full = null; }
+        mode = Mode.NONE;
+    }
+
+    private void showFull(View content, Mode m) {
+        hideFull();
+        FrameLayout frame = new FrameLayout(svc);
+        frame.setBackgroundColor(BG);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER);
+        frame.addView(content, lp);
+        // Swallow touches so nothing reaches the page underneath.
+        frame.setClickable(true);
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT);
+        wm.addView(frame, p);
+        full = frame;
+        mode = m;
+    }
+
+    private LinearLayout column() {
+        LinearLayout box = new LinearLayout(svc);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        box.setPadding(dp(32), dp(32), dp(32), dp(32));
+        return box;
+    }
+
+    private TextView text(String s, int sp, int color) {
+        TextView t = new TextView(svc);
+        t.setText(s);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        t.setTextColor(color);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, dp(8), 0, dp(8));
+        return t;
+    }
+
+    private Button button(String s, int color) {
+        Button b = new Button(svc);
+        b.setText(s);
+        b.setAllCaps(false);
+        b.setTextColor(FG);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(24));
+        bg.setColor(color);
+        b.setBackground(bg);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(52));
+        lp.topMargin = dp(12);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    private int dp(int v) {
+        return Math.round(v * svc.getResources().getDisplayMetrics().density);
+    }
+}
