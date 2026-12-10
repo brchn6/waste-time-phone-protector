@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hourglass on a red circle -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp"
+    android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#C62828" android:pathData="M24,2a22,22 0 1,0 0.01,0z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M15,11h18v3l-7,10 7,10v3h-18v-3l7,-10 -7,-10z"/>
+    <path android:fillColor="#C62828" android:pathData="M19,33l5,-6 5,6z"/>
+</vector>
