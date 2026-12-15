@@ -68,9 +68,9 @@ It is an accessibility service: the only way Android lets an app read Brave's ad
 
 Brave's address bar (`com.brave.browser:id/url_bar`) normally shows only the host (`m.youtube.com`), but it shows the full address (`m.youtube.com/shorts/<id>`) for a moment on every navigation, including YouTube's in-page Shorts button. The service reads the bar on each Brave event and keeps the last value, so that flash is what catches Shorts. While the bar is focused (you are typing) its text is ignored and the page counts as left: no pause, no lock, no counting. The bar is looked up in every Brave window, so a menu or paste popup on top does not hide it. The once-a-second tick looks at the topmost app window (not the active window, so the app's own overlays do not count as "left Brave").
 
-**Marketplace.** Because the bar shows only `m.facebook.com` between navigations, a bare host means "still on this site", not "on the front page". `PageTracker` therefore remembers Marketplace from the last address that had `/marketplace` in it, until an address with another path, or another site, shows up. Two consequences:
+**Marketplace.** Because Brave shortens the address to the bare host (`facebook.com`) between navigations, a bare host means "still on this site", not "on the front page". `PageTracker` therefore remembers Marketplace from the last address that had `/marketplace` in it, until an address with another path, or another site, shows up. Two consequences:
 
-- A Marketplace tab that Brave reopens after you visited another site reads as plain Facebook (pause, Facebook clock) until you open something inside Marketplace.
+- A Marketplace tab that Brave reopens after you visited another site reads as plain Facebook (pause, Facebook clock) if its address is already shortened, until you open something inside Marketplace. Seen on the phone 2026-12-15: an untouched Marketplace tab still showed `facebook.com/marketplace/` 40 seconds after loading, and coming back to Brave on it read as Marketplace.
 - Known gap: going from Marketplace to Facebook's front page, whose address is the bare host, looks the same as staying. That page runs on the Marketplace clock until the next address with a path.
 
 ## Code map
@@ -110,11 +110,15 @@ adb shell am start -a android.intent.action.VIEW -d https://m.youtube.com/ com.b
 #   -> action GRACE YOUTUBE and a yellow "Pause in 5s" label, then after 5 s action SHOW_PAUSE YOUTUBE and the pause screen
 adb shell am start -a android.intent.action.VIEW -d https://m.youtube.com/shorts/ com.brave.browser
 #   -> action BOUNCE YOUTUBE, Brave goes back
-adb shell am start -a android.intent.action.VIEW -d https://m.facebook.com/ com.brave.browser
-#   -> action GRACE FACEBOOK, then action SHOW_PAUSE FACEBOOK
-adb shell am start -a android.intent.action.VIEW -d https://m.facebook.com/marketplace/ com.brave.browser
+adb shell am start -a android.intent.action.VIEW -d https://www.facebook.com/ com.brave.browser
+#   -> action GRACE FACEBOOK, then after 5 s action SHOW_PAUSE FACEBOOK
+adb shell am start -a android.intent.action.VIEW -d https://www.facebook.com/marketplace/ com.brave.browser
 #   -> action COUNT MARKETPLACE and a "Market 59m" label, no pause
+adb shell am start -a android.intent.action.VIEW -d https://www.facebook.com/reel/1234567890 com.brave.browser
+#   -> action BOUNCE FACEBOOK, Brave goes back
 ```
+
+The three Facebook lines were run on the Galaxy A73 on 2026-12-15 and gave these log lines. Do not run `adb shell uiautomator dump` while checking: it restarts the phone's accessibility services, so the app logs `service connected` and starts its grace and pause memory from zero.
 
 Grace: open Brave on a YouTube tab and tap the address bar within 5 seconds -> `action GRACE YOUTUBE`, then `action NONE`, and no pause while you type.
 
