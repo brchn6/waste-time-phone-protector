@@ -28,6 +28,7 @@ public class GuardService extends AccessibilityService {
     private GuardBrain brain;
     private Overlays overlays;
     private String lastUrl = null;
+    private boolean typing = false;
     private GuardBrain.Action lastAction = null;
 
     private final Runnable tick = new Runnable() {
@@ -83,17 +84,31 @@ public class GuardService extends AccessibilityService {
                 && BRAVE.contentEquals(root.getPackageName());
     }
 
-    private void readUrlBar() {
-        AccessibilityNodeInfo root = topAppRoot();
-        if (!isBrave(root)) return;
-        List<AccessibilityNodeInfo> bars = root.findAccessibilityNodeInfosByViewId(URL_BAR);
-        if (bars != null && !bars.isEmpty()) {
-            CharSequence t = bars.get(0).getText();
-            // Never take the text while Bar is typing in the bar.
-            if (t != null && t.length() > 0 && !bars.get(0).isFocused()) {
-                lastUrl = t.toString();
-            }
+    /**
+     * Brave's address bar, or null when it is not on screen. Every Brave
+     * window is searched, because a menu or a paste popup can sit on top of
+     * the window that holds the bar.
+     */
+    private AccessibilityNodeInfo findUrlBar() {
+        for (AccessibilityWindowInfo w : getWindows()) {
+            if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+            AccessibilityNodeInfo root = w.getRoot();
+            if (!isBrave(root)) continue;
+            List<AccessibilityNodeInfo> bars = root.findAccessibilityNodeInfosByViewId(URL_BAR);
+            if (bars != null && !bars.isEmpty()) return bars.get(0);
         }
+        return null;
+    }
+
+    private void readUrlBar() {
+        if (!isBrave(topAppRoot())) return;
+        AccessibilityNodeInfo bar = findUrlBar();
+        // A focused bar means Bar is typing an address: he is leaving the page,
+        // and the text is his draft, never the page's address.
+        typing = bar != null && bar.isFocused();
+        if (bar == null || typing) return;
+        CharSequence t = bar.getText();
+        if (t != null && t.length() > 0) lastUrl = t.toString();
     }
 
     private void onTick() {
@@ -103,18 +118,22 @@ public class GuardService extends AccessibilityService {
         if (onTop) readUrlBar();
         UrlRules.Kind kind = UrlRules.classify(lastUrl);
         LocalDate today = LocalDate.now();
-        GuardBrain.Action a = brain.tick(screenOn, onTop, kind, System.currentTimeMillis(), today);
+        long now = System.currentTimeMillis();
+        GuardBrain.Action a = brain.tick(screenOn, onTop, typing, kind, now, today);
         if (a != lastAction) {
             Log.i(TAG, "action " + a + " used=" + budget.usedSeconds(today));
         }
-        apply(a, today);
+        apply(a, now, today);
         lastAction = a;
     }
 
-    private void apply(GuardBrain.Action a, LocalDate today) {
+    private void apply(GuardBrain.Action a, long now, LocalDate today) {
         switch (a) {
             case NONE:
                 overlays.hideAll();
+                break;
+            case GRACE:
+                overlays.showGrace(brain.graceSecondsLeft(now), budget.isLocked(today));
                 break;
             case COUNT:
                 overlays.showPill(budget.remainingSeconds(today));

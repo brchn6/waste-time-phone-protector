@@ -17,8 +17,9 @@ import android.widget.TextView;
 
 /**
  * The screens drawn over Brave: pause, lock, Shorts block, and the small
- * time-left pill. All are TYPE_ACCESSIBILITY_OVERLAY (no permission needed)
- * and never take focus, so Brave stays the active window underneath.
+ * pill (time left, or the grace countdown). All are
+ * TYPE_ACCESSIBILITY_OVERLAY (no permission needed) and never take focus, so
+ * Brave stays the active window underneath.
  */
 final class Overlays {
     static final int PAUSE_COUNTDOWN_S = 10;
@@ -104,12 +105,20 @@ final class Overlays {
     }
 
     void showPill(int remainingSeconds) {
-        hideFull();
         String label = remainingSeconds >= 60 ? (remainingSeconds / 60) + "m" : remainingSeconds + "s";
+        setPill(label, remainingSeconds <= WARN_SECONDS ? RED : 0xCC333333, FG);
+    }
+
+    /** Countdown of the grace before the pause or the lock covers the page. */
+    void showGrace(int secondsLeft, boolean locked) {
+        setPill((locked ? "Lock in " : "Pause in ") + secondsLeft + "s", WARN, 0xFF000000);
+    }
+
+    private void setPill(String label, int bgColor, int textColor) {
+        hideFull();
         if (pill == null) {
             pill = new TextView(svc);
             pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            pill.setTextColor(FG);
             pill.setPadding(dp(10), dp(4), dp(10), dp(4));
             WindowManager.LayoutParams p = new WindowManager.LayoutParams(
                     WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
@@ -123,9 +132,10 @@ final class Overlays {
             wm.addView(pill, p);
         }
         pill.setText(label);
+        pill.setTextColor(textColor);
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(12));
-        bg.setColor(remainingSeconds <= WARN_SECONDS ? RED : 0xCC333333);
+        bg.setColor(bgColor);
         pill.setBackground(bg);
     }
 
