@@ -41,7 +41,7 @@ public final class GuardBrain {
                        UrlRules.Kind kind, long nowMs, LocalDate today) {
         lastDay = today;
         boolean active = screenOn && braveOnTop && !typingAddress
-                && kind != UrlRules.Kind.NOT_YOUTUBE;
+                && kind.zone == Zone.YOUTUBE;
         if (!active) {
             if (onYoutube) {
                 onYoutube = false;

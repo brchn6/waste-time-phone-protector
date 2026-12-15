@@ -12,7 +12,7 @@ final class GuardBrainTest {
         Budget budget = new Budget(new BudgetTest.MapStore(), Zone.YOUTUBE);
         GuardBrain g = new GuardBrain(budget);
 
-        T.eq("off youtube", NONE, g.tick(true, true, false, NOT_YOUTUBE, 0, d));
+        T.eq("off youtube", NONE, g.tick(true, true, false, OTHER, 0, d));
         // Arriving on YouTube: 5 s of grace before the pause, to leave a stale tab.
         T.eq("arrival starts grace", GRACE, g.tick(true, true, false, YOUTUBE, 1000, d));
         T.eq("grace starts at 5 s", 5, g.graceSecondsLeft(1000));
@@ -33,7 +33,7 @@ final class GuardBrainTest {
         T.eq("brave background no count", NONE, g.tick(true, false, false, YOUTUBE, 11_000, d));
         T.eq("still one second", 1, budget.usedSeconds(d));
         T.eq("back within 5 min: no grace, no pause", COUNT, g.tick(true, true, false, YOUTUBE, 9000 + 300_000, d));
-        g.tick(true, true, false, NOT_YOUTUBE, 400_000, d);
+        g.tick(true, true, false, OTHER, 400_000, d);
         T.eq("back after >5 min: grace first", GRACE, g.tick(true, true, false, YOUTUBE, 400_000 + 300_001, d));
         T.eq("back after >5 min pauses", SHOW_PAUSE, g.tick(true, true, false, YOUTUBE, 400_000 + 305_001, d));
         T.eq("shorts leave even mid-pause", LEAVE_SHORTS, g.tick(true, true, false, SHORTS, 800_000, d));
@@ -42,7 +42,7 @@ final class GuardBrainTest {
         // A stale YouTube tab left during the grace: no pause, and the next arrival gets a full grace.
         GuardBrain gLeave = new GuardBrain(new Budget(new BudgetTest.MapStore(), Zone.YOUTUBE));
         T.eq("stale tab: grace", GRACE, gLeave.tick(true, true, false, YOUTUBE, 0, d));
-        T.eq("switched away in time", NONE, gLeave.tick(true, true, false, NOT_YOUTUBE, 3000, d));
+        T.eq("switched away in time", NONE, gLeave.tick(true, true, false, OTHER, 3000, d));
         T.ok("never paused", !gLeave.pauseShowing());
         T.eq("next arrival: grace again", GRACE, gLeave.tick(true, true, false, YOUTUBE, 60_000, d));
         T.eq("a full 5 s again", 5, gLeave.graceSecondsLeft(60_000));
