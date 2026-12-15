@@ -8,6 +8,7 @@ import java.time.LocalDate;
 final class GuardBrainTest {
     static void run() {
         LocalDate d = LocalDate.of(2026, 12, 10);
+        int limitS = Budget.DEFAULT_LIMIT_MIN * 60;
         Budget budget = new Budget(new BudgetTest.MapStore());
         GuardBrain g = new GuardBrain(budget);
 
@@ -30,7 +31,7 @@ final class GuardBrainTest {
 
         // Lock: a fresh brain on a budget already at the limit.
         Budget full = new Budget(new BudgetTest.MapStore());
-        for (int i = 0; i < 1200; i++) full.addSecond(d);
+        for (int i = 0; i < limitS; i++) full.addSecond(d);
         GuardBrain gFull = new GuardBrain(full);
         T.eq("locked shows lock, not pause", SHOW_LOCK, gFull.tick(true, true, YOUTUBE, 0, d));
         T.eq("shorts beats lock", LEAVE_SHORTS, gFull.tick(true, true, SHORTS, 1000, d));
@@ -38,7 +39,7 @@ final class GuardBrainTest {
 
         // Crossing the limit: the last second still counts, the next tick locks.
         Budget edge = new Budget(new BudgetTest.MapStore());
-        for (int i = 0; i < 1199; i++) edge.addSecond(d);
+        for (int i = 0; i < limitS - 1; i++) edge.addSecond(d);
         GuardBrain gEdge = new GuardBrain(edge);
         gEdge.tick(true, true, YOUTUBE, 0, d);
         gEdge.pauseAnswered(0);

@@ -213,7 +213,7 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * Above 20 minutes, each +5 step costs three solved problems in a row.
+     * Above 25 minutes, each +5 step costs three solved problems in a row.
      * A wrong answer starts over with a fresh set. The raise still applies
      * from tomorrow, so today's lock never opens.
      */

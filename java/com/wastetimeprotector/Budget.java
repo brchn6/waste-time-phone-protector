@@ -8,7 +8,7 @@ import java.time.LocalDate;
  * applies from tomorrow, so the lock cannot be escaped mid-day.
  */
 public final class Budget {
-    public static final int DEFAULT_LIMIT_MIN = 20;
+    public static final int DEFAULT_LIMIT_MIN = 25;
     public static final int MIN_LIMIT = 1;
     public static final int MAX_LIMIT = 240;
 

@@ -17,12 +17,12 @@ final class BudgetTest {
     static void run() {
         LocalDate d1 = LocalDate.of(2026, 12, 10), d2 = d1.plusDays(1);
         Budget b = new Budget(new MapStore());
-        T.eq("default limit", 20, b.limitMinutes(d1));
-        for (int i = 0; i < 1199; i++) b.addSecond(d1);
-        T.ok("not locked at 1199s", !b.isLocked(d1));
+        T.eq("default limit", 25, b.limitMinutes(d1));
+        for (int i = 0; i < 1499; i++) b.addSecond(d1);
+        T.ok("not locked at 1499s", !b.isLocked(d1));
         T.eq("remaining 1s", 1, b.remainingSeconds(d1));
         b.addSecond(d1);
-        T.ok("locked at 1200s", b.isLocked(d1));
+        T.ok("locked at 1500s", b.isLocked(d1));
         T.eq("remaining 0", 0, b.remainingSeconds(d1));
         // midnight
         T.ok("unlocked next day", !b.isLocked(d2));

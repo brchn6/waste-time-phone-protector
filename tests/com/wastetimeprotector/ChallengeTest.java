@@ -25,7 +25,8 @@ final class ChallengeTest {
         T.ok("wrong answer rejected", !set.get(0).check(String.valueOf(set.get(0).answer + 1)));
         T.ok("garbage rejected", !set.get(0).check("abc"));
 
-        T.ok("20 is free", !Challenge.needed(20));
-        T.ok("25 needs challenge", Challenge.needed(25));
+        T.ok("the default limit is free", !Challenge.needed(Budget.DEFAULT_LIMIT_MIN));
+        T.ok("25 is free", !Challenge.needed(25));
+        T.ok("30 needs challenge", Challenge.needed(30));
     }
 }

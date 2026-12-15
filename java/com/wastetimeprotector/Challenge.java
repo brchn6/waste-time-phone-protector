@@ -8,13 +8,14 @@ import java.util.Map;
 import java.util.Random;
 
 /**
- * The puzzle that guards raising the daily limit above 20 minutes: three
- * problems in a row (multiplication, number sequence, a small coding
- * question). One wrong answer means a fresh set. Pure Java: unit-tested.
+ * The puzzle that guards raising the daily limit above the default (25
+ * minutes): three problems in a row (multiplication, number sequence, a
+ * small coding question). One wrong answer means a fresh set. Pure Java:
+ * unit-tested.
  */
 public final class Challenge {
-    /** Limits up to this many minutes need no challenge. */
-    public static final int FREE_MAX_MIN = 20;
+    /** Limits up to this many minutes need no challenge: the default is never behind the puzzle. */
+    public static final int FREE_MAX_MIN = Budget.DEFAULT_LIMIT_MIN;
 
     public static final class Problem {
         public final String question;
