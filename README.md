@@ -7,14 +7,20 @@ A tiny Android app that stops YouTube scrolling in Brave. Long videos from creat
 | Situation | What happens |
 |---|---|
 | A YouTube Shorts page in Brave (link or the in-page Shorts button) | Sent Back at once. If still there, "Shorts are blocked" covers it with a Leave button. Always, budget or not. |
-| Opening YouTube in Brave (first time today, or after more than 5 minutes away) | "Why are you here?" pause. Reasons unlock after a 10-second wait; "Just bored" goes Home. |
+| Opening YouTube in Brave (first time today, or after more than 5 minutes away) | 5 seconds of grace (a yellow "Pause in 5s" label), then the "Why are you here?" pause. Reasons unlock after a 10-second wait; "Just bored" goes Home. |
+| Brave opens on a YouTube tab you did not want | Use the 5 seconds of grace to switch tab, go Back, or tap the address bar. While you type in the address bar nothing covers the screen, however long it takes. Grace seconds are not counted. |
 | Watching YouTube in Brave | Counts seconds only while a YouTube page is on screen (screen on, Brave in front). A small "12m" label shows time left; it turns red in the last 3 minutes. |
-| Daily limit used up (default 20 min) | "YouTube is locked until tomorrow" with one button: Leave. No password, no override. Lifts at midnight. |
+| Daily limit used up (default 25 min) | "YouTube is locked until tomorrow" with one button: Leave. No password, no override. Lifts at midnight. The same 5 seconds of grace come first ("Lock in 5s"), so a locked YouTube tab never traps you in Brave. |
 | Lowering the limit in the app | Applies immediately. |
-| Raising the limit up to 20 min | Applies from tomorrow. |
-| Raising above 20 min | Each +5 step needs 3 solved problems in a row (multiplication, number sequence, a small coding question). One wrong answer starts over with new problems. Still applies from tomorrow. |
+| Raising the limit up to 25 min | Applies from tomorrow. |
+| Raising above 25 min | Each +5 step needs 3 solved problems in a row (multiplication, number sequence, a small coding question). One wrong answer starts over with new problems. Still applies from tomorrow. |
 
 The app screen shows protection status, today's minutes, the limit, and the last 7 days.
+
+## Changes
+
+- **0.2:** 5 seconds of grace before the pause or the lock; typing in the address bar counts as leaving; default limit 25 min, and the puzzle starts above 25.
+- **0.1:** first version.
 
 ## Download
 
@@ -48,7 +54,7 @@ It is an accessibility service: the only way Android lets an app read Brave's ad
 
 ## How it reads Brave
 
-Brave's address bar (`com.brave.browser:id/url_bar`) normally shows only the host (`m.youtube.com`), but it shows the full address (`m.youtube.com/shorts/<id>`) for a moment on every navigation, including YouTube's in-page Shorts button. The service reads the bar on each Brave event and keeps the last value, so that flash is what catches Shorts. Text is ignored while the bar is focused (you are typing). The once-a-second tick looks at the topmost app window (not the active window, so the app's own overlays do not count as "left Brave").
+Brave's address bar (`com.brave.browser:id/url_bar`) normally shows only the host (`m.youtube.com`), but it shows the full address (`m.youtube.com/shorts/<id>`) for a moment on every navigation, including YouTube's in-page Shorts button. The service reads the bar on each Brave event and keeps the last value, so that flash is what catches Shorts. While the bar is focused (you are typing) its text is ignored and the page counts as left: no pause, no lock, no counting. The bar is looked up in every Brave window, so a menu or paste popup on top does not hide it. The once-a-second tick looks at the topmost app window (not the active window, so the app's own overlays do not count as "left Brave").
 
 ## Code map
 
@@ -56,10 +62,10 @@ Brave's address bar (`com.brave.browser:id/url_bar`) normally shows only the hos
 |---|---|
 | `java/com/wastetimeprotector/UrlRules.java` | Address-bar text -> NOT_YOUTUBE / YOUTUBE / SHORTS (pure Java) |
 | `java/com/wastetimeprotector/Budget.java` | Seconds per day, limit rules, 7-day history (pure Java) |
-| `java/com/wastetimeprotector/GuardBrain.java` | Per-second decision: count, pause, lock, leave Shorts (pure Java) |
-| `java/com/wastetimeprotector/Challenge.java` | The puzzle for raising the limit above 20 min (pure Java) |
+| `java/com/wastetimeprotector/GuardBrain.java` | Per-second decision: count, grace, pause, lock, leave Shorts (pure Java) |
+| `java/com/wastetimeprotector/Challenge.java` | The puzzle for raising the limit above 25 min (pure Java) |
 | `java/com/wastetimeprotector/GuardService.java` | Accessibility service: reads Brave, ticks, applies decisions |
-| `java/com/wastetimeprotector/Overlays.java` | Pause, lock, Shorts and time-left screens |
+| `java/com/wastetimeprotector/Overlays.java` | Pause, lock and Shorts screens; the time-left and grace label |
 | `java/com/wastetimeprotector/MainActivity.java` | Settings screen |
 | `docs/superpowers/specs/`, `docs/superpowers/plans/` | Design and implementation plan |
 
@@ -68,7 +74,7 @@ Brave's address bar (`com.brave.browser:id/url_bar`) normally shows only the hos
 Requires an Android SDK (platform 35 + build-tools 35) and a JDK 17.
 
 ```bash
-./test.sh                                    # unit tests on the desktop JVM, prints PASS 71
+./test.sh                                    # unit tests on the desktop JVM, prints PASS 93
 ./build.sh                                   # produces out/WasteTimeProtector.apk
 adb install -r --no-incremental out/WasteTimeProtector.apk
 ```
@@ -82,11 +88,13 @@ Set `ANDROID_HOME` and `JAVA_HOME` if your SDK/JDK live elsewhere (defaults: `/h
 ```bash
 adb logcat -c; adb logcat -s WasteTime          # in one terminal
 adb shell am start -a android.intent.action.VIEW -d https://m.youtube.com/ com.brave.browser
-#   -> action SHOW_PAUSE, the pause screen appears
+#   -> action GRACE and a yellow "Pause in 5s" label, then after 5 s action SHOW_PAUSE and the pause screen
 adb shell am start -a android.intent.action.VIEW -d https://m.youtube.com/shorts/ com.brave.browser
 #   -> action LEAVE_SHORTS, Brave goes back
 ```
 
-Lock: in the app lower the limit to 1 minute, then open YouTube in Brave -> `action SHOW_LOCK` and the lock screen. (This really locks YouTube until midnight.)
+Grace: open Brave on a YouTube tab and tap the address bar within 5 seconds -> `action GRACE`, then `action NONE`, and no pause while you type.
+
+Lock: in the app lower the limit to 1 minute, then open YouTube in Brave -> `action GRACE`, then `action SHOW_LOCK` and the lock screen. (This really locks YouTube until midnight.)
 
 Note: Samsung blocks `adb shell input tap` unless "USB debugging (Security settings)" is on, so taps inside pages are tested by hand.
