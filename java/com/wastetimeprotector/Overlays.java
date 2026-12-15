@@ -32,13 +32,14 @@ final class Overlays {
     private static final int OK = 0xFF2E7D32;
     private static final int WARN = 0xFFF9A825;
 
-    enum Mode { NONE, PAUSE, LOCK, SHORTS }
+    enum Mode { NONE, PAUSE, LOCK, BLOCKED }
 
     private final AccessibilityService svc;
     private final WindowManager wm;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private View full;
     private Mode mode = Mode.NONE;
+    private Zone fullZone;
     private TextView pill;
 
     Overlays(AccessibilityService svc) {
@@ -48,24 +49,27 @@ final class Overlays {
 
     Mode mode() { return mode; }
 
-    void showPause(int remainingMin, Runnable onPass, Runnable onBored) {
-        if (mode == Mode.PAUSE) return;
+    void showPause(Zone zone, int remainingMin, Runnable onPass, Runnable onBored) {
+        if (mode == Mode.PAUSE && fullZone == zone) return;
         hidePill();
         LinearLayout box = column();
         box.addView(text("Why are you here?", 28, FG));
-        box.addView(text(remainingMin + " minutes of YouTube left today", 16, MUTED));
+        box.addView(text(remainingMin + " minutes of " + zone.label + " left today", 16, MUTED));
         TextView wait = text("Wait " + PAUSE_COUNTDOWN_S, 18, WARN);
         box.addView(wait);
-        Button video = button("A specific video", OK);
-        Button creator = button("A creator I follow", OK);
+        Button[] reasons = new Button[zone.reasons.length];
+        for (int i = 0; i < reasons.length; i++) {
+            Button b = button(zone.reasons[i], OK);
+            b.setEnabled(false);
+            b.setAlpha(0.4f);
+            b.setOnClickListener(v -> { hideFull(); onPass.run(); });
+            box.addView(b);
+            reasons[i] = b;
+        }
         Button bored = button("Just bored", RED);
-        Button[] reasons = {video, creator};
-        for (Button b : reasons) { b.setEnabled(false); b.setAlpha(0.4f); box.addView(b); }
         box.addView(bored);
-        video.setOnClickListener(v -> { hideFull(); onPass.run(); });
-        creator.setOnClickListener(v -> { hideFull(); onPass.run(); });
         bored.setOnClickListener(v -> { hideFull(); onBored.run(); });
-        showFull(box, Mode.PAUSE);
+        showFull(box, Mode.PAUSE, zone);
         final int[] left = {PAUSE_COUNTDOWN_S};
         handler.postDelayed(new Runnable() {
             @Override public void run() {
@@ -82,31 +86,32 @@ final class Overlays {
         }, 1000);
     }
 
-    void showLock(Runnable onLeave) {
-        if (mode == Mode.LOCK) return;
+    void showLock(Zone zone, Runnable onLeave) {
+        if (mode == Mode.LOCK && fullZone == zone) return;
         hidePill();
         LinearLayout box = column();
-        box.addView(text("YouTube is locked until tomorrow", 26, FG));
+        box.addView(text(zone.label + " is locked until tomorrow", 26, FG));
         Button leave = button("Leave", RED);
         leave.setOnClickListener(v -> { hideFull(); onLeave.run(); });
         box.addView(leave);
-        showFull(box, Mode.LOCK);
+        showFull(box, Mode.LOCK, zone);
     }
 
-    void showShorts(Runnable onLeave) {
-        if (mode == Mode.SHORTS) return;
+    /** A page that could not be left with Back: Shorts or Reels. */
+    void showBlocked(String what, Zone zone, Runnable onLeave) {
+        if (mode == Mode.BLOCKED && fullZone == zone) return;
         hidePill();
         LinearLayout box = column();
-        box.addView(text("Shorts are blocked", 26, FG));
+        box.addView(text(what + " are blocked", 26, FG));
         Button leave = button("Leave", RED);
         leave.setOnClickListener(v -> { hideFull(); onLeave.run(); });
         box.addView(leave);
-        showFull(box, Mode.SHORTS);
+        showFull(box, Mode.BLOCKED, zone);
     }
 
-    void showPill(int remainingSeconds) {
-        String label = remainingSeconds >= 60 ? (remainingSeconds / 60) + "m" : remainingSeconds + "s";
-        setPill(label, remainingSeconds <= WARN_SECONDS ? RED : 0xCC333333, FG);
+    void showPill(Zone zone, int remainingSeconds) {
+        String left = remainingSeconds >= 60 ? (remainingSeconds / 60) + "m" : remainingSeconds + "s";
+        setPill(zone.pillTag + left, remainingSeconds <= WARN_SECONDS ? RED : 0xCC333333, FG);
     }
 
     /** Countdown of the grace before the pause or the lock covers the page. */
@@ -151,9 +156,10 @@ final class Overlays {
     private void hideFull() {
         if (full != null) { wm.removeView(full); full = null; }
         mode = Mode.NONE;
+        fullZone = null;
     }
 
-    private void showFull(View content, Mode m) {
+    private void showFull(View content, Mode m, Zone zone) {
         hideFull();
         FrameLayout frame = new FrameLayout(svc);
         frame.setBackgroundColor(BG);
@@ -172,6 +178,7 @@ final class Overlays {
         wm.addView(frame, p);
         full = frame;
         mode = m;
+        fullZone = zone;
     }
 
     private LinearLayout column() {

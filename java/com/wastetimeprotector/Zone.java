@@ -7,15 +7,17 @@ package com.wastetimeprotector;
  * limit already on a phone survive the update.
  */
 public enum Zone {
-    YOUTUBE("", "YouTube", 25, true, true, "A specific video", "A creator I follow"),
+    YOUTUBE("", "YouTube", "", 25, true, true, "A specific video", "A creator I follow"),
     /** Facebook outside Marketplace: the feed, groups, profiles. */
-    FACEBOOK("fb_", "Facebook", 25, true, true, "Something specific", "A person or a group"),
+    FACEBOOK("fb_", "Facebook", "FB ", 25, true, true, "Something specific", "A person or a group"),
     /** Facebook Marketplace: more time, no pause, no puzzle. */
-    MARKETPLACE("market_", "Marketplace", 60, false, false);
+    MARKETPLACE("market_", "Marketplace", "Market ", 60, false, false);
 
     /** Prefix of this zone's keys in the store. */
     public final String keyPrefix;
     public final String label;
+    /** Put before the time left on screen; says which of a site's clocks is running. */
+    public final String pillTag;
     public final int defaultLimitMin;
     /** Ask "Why are you here?" before a visit. */
     public final boolean pause;
@@ -24,10 +26,11 @@ public enum Zone {
     /** The reasons offered on the pause screen. */
     public final String[] reasons;
 
-    Zone(String keyPrefix, String label, int defaultLimitMin, boolean pause, boolean puzzle,
-         String... reasons) {
+    Zone(String keyPrefix, String label, String pillTag, int defaultLimitMin, boolean pause,
+         boolean puzzle, String... reasons) {
         this.keyPrefix = keyPrefix;
         this.label = label;
+        this.pillTag = pillTag;
         this.defaultLimitMin = defaultLimitMin;
         this.pause = pause;
         this.puzzle = puzzle;

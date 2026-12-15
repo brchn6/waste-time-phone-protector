@@ -13,8 +13,9 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Watches YouTube in Brave. Reads Brave's address bar on events, ticks once a
- * second, and applies what GuardBrain decides. Never logs addresses.
+ * Watches YouTube and Facebook in Brave. Reads Brave's address bar on events,
+ * ticks once a second, and applies what GuardBrain decides. Never logs
+ * addresses: only the action and the zone's name.
  */
 public class GuardService extends AccessibilityService {
     static final String TAG = "WasteTime";
@@ -24,12 +25,13 @@ public class GuardService extends AccessibilityService {
     static volatile GuardService instance;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private Budget budget;
+    private Budgets budgets;
     private GuardBrain brain;
     private Overlays overlays;
-    private String lastUrl = null;
+    private final PageTracker page = new PageTracker();
     private boolean typing = false;
     private GuardBrain.Action lastAction = null;
+    private Zone lastZone = null;
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -38,15 +40,10 @@ public class GuardService extends AccessibilityService {
         }
     };
 
-    static Budget budget() {
-        GuardService s = instance;
-        return s == null ? null : s.budget;
-    }
-
     @Override
     protected void onServiceConnected() {
-        budget = new Budget(new PrefsStore(this), Zone.YOUTUBE);
-        brain = new GuardBrain(budget);
+        budgets = new Budgets(new PrefsStore(this));
+        brain = new GuardBrain(budgets);
         overlays = new Overlays(this);
         instance = this;
         handler.post(tick);
@@ -108,7 +105,7 @@ public class GuardService extends AccessibilityService {
         typing = bar != null && bar.isFocused();
         if (bar == null || typing) return;
         CharSequence t = bar.getText();
-        if (t != null && t.length() > 0) lastUrl = t.toString();
+        if (t != null && t.length() > 0) page.read(t.toString());
     }
 
     private void onTick() {
@@ -116,18 +113,23 @@ public class GuardService extends AccessibilityService {
         boolean screenOn = pm != null && pm.isInteractive();
         boolean onTop = screenOn && isBrave(topAppRoot());
         if (onTop) readUrlBar();
-        UrlRules.Kind kind = UrlRules.classify(lastUrl);
+        UrlRules.Kind kind = page.kind();
         LocalDate today = LocalDate.now();
         long now = System.currentTimeMillis();
         GuardBrain.Action a = brain.tick(screenOn, onTop, typing, kind, now, today);
-        if (a != lastAction) {
-            Log.i(TAG, "action " + a + " used=" + budget.usedSeconds(today));
+        Zone zone = brain.zone();
+        if (a != lastAction || zone != lastZone) {
+            Log.i(TAG, "action " + a
+                    + (zone == null ? "" : " " + zone + " used=" + budgets.get(zone).usedSeconds(today)));
         }
-        apply(a, now, today);
+        if (zone != null) apply(a, zone, kind, now, today);
+        else overlays.hideAll();
         lastAction = a;
+        lastZone = zone;
     }
 
-    private void apply(GuardBrain.Action a, long now, LocalDate today) {
+    private void apply(GuardBrain.Action a, Zone zone, UrlRules.Kind kind, long now, LocalDate today) {
+        Budget budget = budgets.get(zone);
         switch (a) {
             case NONE:
                 overlays.hideAll();
@@ -136,22 +138,23 @@ public class GuardService extends AccessibilityService {
                 overlays.showGrace(brain.graceSecondsLeft(now), budget.isLocked(today));
                 break;
             case COUNT:
-                overlays.showPill(budget.remainingSeconds(today));
+                overlays.showPill(zone, budget.remainingSeconds(today));
                 break;
             case SHOW_PAUSE:
-                overlays.showPause(budget.remainingSeconds(today) / 60,
+                overlays.showPause(zone, budget.remainingSeconds(today) / 60,
                         () -> brain.pauseAnswered(System.currentTimeMillis()),
                         this::goHome);
                 break;
             case SHOW_LOCK:
-                overlays.showLock(this::goHome);
+                overlays.showLock(zone, this::goHome);
                 break;
-            case LEAVE_SHORTS:
-                if (lastAction != GuardBrain.Action.LEAVE_SHORTS) {
+            case BOUNCE:
+                if (lastAction != GuardBrain.Action.BOUNCE) {
                     overlays.hideAll();
                     performGlobalAction(GLOBAL_ACTION_BACK);
                 } else {
-                    overlays.showShorts(this::goHome);
+                    overlays.showBlocked(kind == UrlRules.Kind.REELS ? "Reels" : "Shorts",
+                            zone, this::goHome);
                 }
                 break;
         }
