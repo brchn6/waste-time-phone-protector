@@ -45,7 +45,7 @@ public class GuardService extends AccessibilityService {
 
     @Override
     protected void onServiceConnected() {
-        budget = new Budget(new PrefsStore(this));
+        budget = new Budget(new PrefsStore(this), Zone.YOUTUBE);
         brain = new GuardBrain(budget);
         overlays = new Overlays(this);
         instance = this;

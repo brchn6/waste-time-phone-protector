@@ -8,15 +8,12 @@ import java.util.Map;
 import java.util.Random;
 
 /**
- * The puzzle that guards raising the daily limit above the default (25
- * minutes): three problems in a row (multiplication, number sequence, a
- * small coding question). One wrong answer means a fresh set. Pure Java:
- * unit-tested.
+ * The puzzle that guards raising a zone's daily limit above its default:
+ * three problems in a row (multiplication, number sequence, a small coding
+ * question). One wrong answer means a fresh set. Zones with puzzle = false
+ * (Marketplace) never ask. Pure Java: unit-tested.
  */
 public final class Challenge {
-    /** Limits up to this many minutes need no challenge: the default is never behind the puzzle. */
-    public static final int FREE_MAX_MIN = Budget.DEFAULT_LIMIT_MIN;
-
     public static final class Problem {
         public final String question;
         public final int answer;
@@ -38,8 +35,9 @@ public final class Challenge {
 
     private Challenge() { }
 
-    public static boolean needed(int newLimitMinutes) {
-        return newLimitMinutes > FREE_MAX_MIN;
+    /** Limits up to the zone's default are free, so the default is never behind the puzzle. */
+    public static boolean needed(Zone zone, int newLimitMinutes) {
+        return zone.puzzle && newLimitMinutes > zone.defaultLimitMin;
     }
 
     public static Problem multiply(int a, int b) {

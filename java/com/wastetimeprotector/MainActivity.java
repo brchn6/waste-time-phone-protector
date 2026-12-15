@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        budget = new Budget(new PrefsStore(this));
+        budget = new Budget(new PrefsStore(this), Zone.YOUTUBE);
         handler.post(refresh);
     }
 
@@ -105,7 +105,7 @@ public class MainActivity extends Activity {
         minus.setOnClickListener(v -> { budget.requestLimit(shown - step(shown, false), LocalDate.now()); render(); });
         plus.setOnClickListener(v -> {
             int next = shown + step(shown, true);
-            if (Challenge.needed(next)) runChallenge(next, Challenge.make(new Random()), 0);
+            if (Challenge.needed(Zone.YOUTUBE, next)) runChallenge(next, Challenge.make(new Random()), 0);
             else { budget.requestLimit(next, LocalDate.now()); render(); }
         });
         row.addView(minus);

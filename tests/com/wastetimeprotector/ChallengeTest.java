@@ -25,8 +25,13 @@ final class ChallengeTest {
         T.ok("wrong answer rejected", !set.get(0).check(String.valueOf(set.get(0).answer + 1)));
         T.ok("garbage rejected", !set.get(0).check("abc"));
 
-        T.ok("the default limit is free", !Challenge.needed(Budget.DEFAULT_LIMIT_MIN));
-        T.ok("25 is free", !Challenge.needed(25));
-        T.ok("30 needs challenge", Challenge.needed(30));
+        T.ok("youtube 25 is free", !Challenge.needed(Zone.YOUTUBE, 25));
+        T.ok("youtube 30 needs challenge", Challenge.needed(Zone.YOUTUBE, 30));
+        T.ok("facebook 25 is free", !Challenge.needed(Zone.FACEBOOK, 25));
+        T.ok("facebook 30 needs challenge", Challenge.needed(Zone.FACEBOOK, 30));
+        T.ok("marketplace never needs challenge", !Challenge.needed(Zone.MARKETPLACE, Budget.MAX_LIMIT));
+        for (Zone zone : Zone.values()) {
+            T.ok(zone + " default is free", !Challenge.needed(zone, zone.defaultLimitMin));
+        }
     }
 }
