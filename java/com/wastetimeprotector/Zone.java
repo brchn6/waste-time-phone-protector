@@ -23,7 +23,7 @@ public enum Zone {
     public final boolean pause;
     /** Raising the limit above the default costs solved problems. */
     public final boolean puzzle;
-    /** Reasons with a wait and no end, next to the situations; may be empty. */
+    /** Reasons without an end, next to the situations; may be empty. */
     public final String[] reasons;
 
     Zone(String keyPrefix, String label, String pillTag, int defaultLimitMin, boolean pause,

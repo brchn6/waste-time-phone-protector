@@ -17,8 +17,8 @@ A lock in one place leaves the other two open. The rows below say "YouTube"; Fac
 | Situation | What happens |
 |---|---|
 | A YouTube Shorts page or a Facebook Reel in Brave (link or an in-page button) | Sent Back at once. If still there, "Shorts are blocked" / "Reels are blocked" covers it with a Leave button. Always, budget or not. |
-| Opening YouTube in Brave (first time today, or after more than 5 minutes away) | 5 seconds of grace (a yellow "Pause in 5s" label), then the "Why are you here?" pause. On YouTube it offers only the three situations below and "Just bored", which goes Home. Facebook also has two reasons that unlock after a 10-second wait. |
-| Tapping 💩 Bathroom, 🍽️ Eating or 🚌 Train / bus on the pause | Opens the site at once, no wait, for a session of 10, 20 or 30 minutes by the wall clock. Then the pause comes back, also in mid-video. The label shows the session or the daily limit, whichever ends first. The minutes count toward the daily limit, the lock still wins, and Shorts and Reels stay blocked. |
+| Opening YouTube in Brave (first time today, or after more than 5 minutes away) | 5 seconds of grace (a yellow "Pause in 5s" label), then the "Why are you here?" pause. The buttons unlock after a 10-second wait: the three situations below, and on Facebook two more reasons. "Just bored" works at once and goes Home. |
+| Tapping 💩 Bathroom, 🍽️ Eating or 🚌 Train / bus on the pause | Opens the site for a session of 10, 20 or 30 minutes by the wall clock. Then the pause comes back, also in mid-video. The label shows the session or the daily limit, whichever ends first. The minutes count toward the daily limit, the lock still wins, and Shorts and Reels stay blocked. |
 | Brave opens on a YouTube tab you did not want | Use the 5 seconds of grace to switch tab, go Back, or tap the address bar. While you type in the address bar nothing covers the screen, however long it takes. Grace seconds are not counted. |
 | Watching YouTube in Brave | Counts seconds only while a YouTube page is on screen (screen on, Brave in front). A small "12m" label shows time left; it turns red in the last 3 minutes. On Facebook the label says which clock is running: "FB 12m" or "Market 38m". |
 | Facebook Marketplace | Counts on its own clock, with no pause. Going from Marketplace to the feed after more than 5 minutes brings the Facebook pause back. |
@@ -32,6 +32,7 @@ The app screen shows protection status and one tab per place (green, or red when
 
 ## Changes
 
+- **0.3.2:** the 10-second wait is back on YouTube and now also holds the 💩 / 🍽️ / 🚌 buttons, on YouTube and Facebook.
 - **0.3.1:** "A specific video" and "A creator I follow" are gone from the YouTube pause, and the wait with them.
 - **0.3:** 💩 / 🍽️ / 🚌 buttons on the pause: no 10-second wait, but a session of 10 / 20 / 30 minutes. The pause screen scrolls when it does not fit.
 - **0.2:** 5 seconds of grace before the pause or the lock; typing in the address bar counts as leaving; default limit 25 min, and the puzzle starts above 25. Facebook in Brave is guarded like YouTube on its own clock, Reels are bounced like Shorts, and Marketplace has its own 60 min clock with no pause and no puzzle.

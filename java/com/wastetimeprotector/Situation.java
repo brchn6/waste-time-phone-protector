@@ -2,8 +2,8 @@ package com.wastetimeprotector;
 
 /**
  * Where Bar is when he only wants to fill dead time. Offered on the pause
- * screen without the wait, but it opens a short session: when the minutes are
- * over the pause comes back. Pure Java.
+ * screen after the wait. It opens a short session: when the minutes are over
+ * the pause comes back. Pure Java.
  */
 public enum Situation {
     BATHROOM("\uD83D\uDCA9", "Bathroom", 10),

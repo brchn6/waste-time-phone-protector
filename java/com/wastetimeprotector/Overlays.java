@@ -16,6 +16,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -60,24 +62,22 @@ final class Overlays {
         LinearLayout box = column();
         box.addView(text("Why are you here?", 28, FG));
         box.addView(text(remainingMin + " minutes of " + zone.label + " left today", 16, MUTED));
-        box.addView(situationRow(onSituation));
         TextView wait = text("Wait " + PAUSE_COUNTDOWN_S, 18, WARN);
-        // The wait is only for the reasons; the situations work at once.
-        if (zone.reasons.length > 0) box.addView(wait);
-        Button[] reasons = new Button[zone.reasons.length];
-        for (int i = 0; i < reasons.length; i++) {
-            Button b = button(zone.reasons[i], OK);
-            b.setEnabled(false);
-            b.setAlpha(0.4f);
+        box.addView(wait);
+        // Everything that opens the site waits; only "Just bored" works at once.
+        List<Button> locked = new ArrayList<>();
+        box.addView(situationRow(onSituation, locked));
+        for (String reason : zone.reasons) {
+            Button b = button(reason, OK);
             b.setOnClickListener(v -> { hideFull(); onPass.run(); });
             box.addView(b);
-            reasons[i] = b;
+            locked.add(b);
         }
         Button bored = button("Just bored", RED);
         box.addView(bored);
         bored.setOnClickListener(v -> { hideFull(); onBored.run(); });
+        for (Button b : locked) { b.setEnabled(false); b.setAlpha(0.4f); }
         showFull(box, Mode.PAUSE, zone);
-        if (reasons.length == 0) return;
         final int[] left = {PAUSE_COUNTDOWN_S};
         handler.postDelayed(new Runnable() {
             @Override public void run() {
@@ -88,14 +88,14 @@ final class Overlays {
                     handler.postDelayed(this, 1000);
                 } else {
                     wait.setText("Pick your reason");
-                    for (Button b : reasons) { b.setEnabled(true); b.setAlpha(1f); }
+                    for (Button b : locked) { b.setEnabled(true); b.setAlpha(1f); }
                 }
             }
         }, 1000);
     }
 
-    /** One row of buttons that work at once, each for its own few minutes. */
-    private LinearLayout situationRow(Consumer<Situation> onSituation) {
+    /** One row of buttons, each opening a session of its own few minutes; also added to {@code locked}. */
+    private LinearLayout situationRow(Consumer<Situation> onSituation, List<Button> locked) {
         LinearLayout row = new LinearLayout(svc);
         for (Situation s : Situation.values()) {
             Button b = button(s.emoji + "\n" + s.label + "\n" + s.minutes + " min", BLUE);
@@ -107,6 +107,7 @@ final class Overlays {
             b.setLayoutParams(lp);
             b.setOnClickListener(v -> { hideFull(); onSituation.accept(s); });
             row.addView(b);
+            locked.add(b);
         }
         return row;
     }
