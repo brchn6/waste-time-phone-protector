@@ -13,7 +13,8 @@ import java.util.EnumMap;
  * Order of rules: off every zone, or typing in the address bar -> NONE;
  * Shorts or Reels -> BOUNCE; a lock or pause is due but this stay is younger
  * than the grace -> GRACE; the zone is locked -> SHOW_LOCK; the zone asks why
- * and this visit has no pass -> SHOW_PAUSE; otherwise count a second.
+ * and this visit has no pass -> SHOW_PAUSE; otherwise count a second. A pass
+ * given for a Situation runs out after its minutes, also in mid-visit.
  */
 public final class GuardBrain {
     public enum Action { NONE, COUNT, GRACE, SHOW_PAUSE, SHOW_LOCK, BOUNCE }
@@ -25,6 +26,8 @@ public final class GuardBrain {
      */
     public static final long GRACE_MS = 5_000;
 
+    private static final long NO_END = Long.MAX_VALUE;
+
     /** What the brain remembers about Bar's stays in one zone. */
     private static final class Stay {
         boolean here = false;
@@ -33,6 +36,8 @@ public final class GuardBrain {
         long arrivedMs = 0;
         boolean passed = false;
         LocalDate passDay = null;
+        /** When a situation's session ends; NO_END for a normal reason. */
+        long passUntilMs = NO_END;
     }
 
     private final Budgets budgets;
@@ -72,7 +77,7 @@ public final class GuardBrain {
             if (!stay.everHere || nowMs - stay.lastHereMs > PAUSE_GAP_MS) stay.passed = false;
             stay.everHere = true;
         }
-        if (!today.equals(stay.passDay)) stay.passed = false;
+        if (!today.equals(stay.passDay) || nowMs >= stay.passUntilMs) stay.passed = false;
 
         if (kind.bounce) return Action.BOUNCE;
         Budget budget = budgets.get(zone);
@@ -90,12 +95,26 @@ public final class GuardBrain {
     }
 
     /** Bar gave a reason on the pause screen: let this visit to the zone through. */
-    public void pauseAnswered(long nowMs) {
+    public void pauseAnswered(long nowMs) { pass(NO_END); }
+
+    /** Bar is in a situation: let him through for its minutes only. */
+    public void pauseAnswered(long nowMs, Situation why) { pass(nowMs + why.minutes * 60_000L); }
+
+    private void pass(long untilMs) {
         if (zone == null) return;
         Stay stay = stays.get(zone);
         stay.passed = true;
         stay.passDay = lastDay;
+        stay.passUntilMs = untilMs;
         pauseShowing = false;
+    }
+
+    /** Whole seconds left in the running session; -1 when there is none. */
+    public int sessionSecondsLeft(long nowMs) {
+        if (zone == null) return -1;
+        Stay stay = stays.get(zone);
+        if (!stay.passed || stay.passUntilMs == NO_END) return -1;
+        return (int) Math.max(0, (stay.passUntilMs - nowMs + 999) / 1000);
     }
 
     public boolean pauseShowing() { return pauseShowing; }

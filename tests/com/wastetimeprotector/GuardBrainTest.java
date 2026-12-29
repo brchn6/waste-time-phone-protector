@@ -11,6 +11,7 @@ final class GuardBrainTest {
     static void run() {
         youtube();
         facebookAndMarketplace();
+        situations();
     }
 
     private static void youtube() {
@@ -163,5 +164,62 @@ final class GuardBrainTest {
         T.eq("facebook lock", SHOW_LOCK, gf.tick(true, true, false, FACEBOOK, 5000, d));
         T.eq("marketplace still open", COUNT, gf.tick(true, true, false, MARKETPLACE, 6000, d));
         T.eq("reels beat the lock", BOUNCE, gf.tick(true, true, false, REELS, 7000, d));
+    }
+
+    /** A brain on the pause screen of a zone at 5 s, answered with a situation. */
+    private static GuardBrain inSession(Budgets all, Situation why, LocalDate d) {
+        GuardBrain g = new GuardBrain(all);
+        g.tick(true, true, false, YOUTUBE, 0, d);
+        g.tick(true, true, false, YOUTUBE, 5000, d);
+        g.pauseAnswered(5000, why);
+        return g;
+    }
+
+    private static void situations() {
+        LocalDate d = LocalDate.of(2026, 12, 29);
+        T.eq("bathroom minutes", 10, Situation.BATHROOM.minutes);
+        T.eq("eating minutes", 20, Situation.EATING.minutes);
+        T.eq("transit minutes", 30, Situation.TRANSIT.minutes);
+
+        for (Situation why : Situation.values()) {
+            long end = 5000 + why.minutes * 60_000L;
+            GuardBrain g = inSession(fresh(), why, d);
+            T.eq(why + " counts", COUNT, g.tick(true, true, false, YOUTUBE, 6000, d));
+            T.eq(why + " time left", why.minutes * 60 - 1, g.sessionSecondsLeft(6000));
+            T.eq(why + " last moment", COUNT, g.tick(true, true, false, YOUTUBE, end - 1, d));
+            T.eq(why + " over: asks again", SHOW_PAUSE, g.tick(true, true, false, YOUTUBE, end, d));
+            T.eq(why + " over: no session", -1, g.sessionSecondsLeft(end));
+            // A normal reason after a session has no end.
+            g.pauseAnswered(end + 1000);
+            T.eq(why + " then a reason", COUNT, g.tick(true, true, false, YOUTUBE, end + 2000, d));
+            T.eq(why + " reason has no end", COUNT, g.tick(true, true, false, YOUTUBE, end + 7_200_000, d));
+            T.eq(why + " reason shows no session", -1, g.sessionSecondsLeft(end + 7_200_000));
+        }
+
+        // Leaving for less than 5 minutes neither extends nor ends the session.
+        long end = 5000 + 600_000;
+        GuardBrain back = inSession(fresh(), Situation.BATHROOM, d);
+        back.tick(true, true, false, OTHER, 400_000, d);
+        T.eq("back inside the session", COUNT, back.tick(true, true, false, YOUTUBE, 500_000, d));
+        T.eq("session not extended", SHOW_PAUSE, back.tick(true, true, false, YOUTUBE, end, d));
+
+        // Coming back after it ran out: a new arrival, so grace first.
+        GuardBrain late = inSession(fresh(), Situation.BATHROOM, d);
+        late.tick(true, true, false, OTHER, end - 10_000, d);
+        T.eq("back after the end: grace", GRACE, late.tick(true, true, false, YOUTUBE, end + 10_000, d));
+        T.eq("then the pause", SHOW_PAUSE, late.tick(true, true, false, YOUTUBE, end + 15_000, d));
+
+        // A session opens one place only, and never Shorts.
+        GuardBrain one = inSession(fresh(), Situation.EATING, d);
+        T.eq("shorts bounce in a session", BOUNCE, one.tick(true, true, false, SHORTS, 6000, d));
+        one.tick(true, true, false, FACEBOOK, 7000, d);
+        T.eq("facebook still asks", SHOW_PAUSE, one.tick(true, true, false, FACEBOOK, 12_000, d));
+
+        // The daily limit beats a session.
+        Budgets nearly = fresh();
+        for (int i = 0; i < Zone.YOUTUBE.defaultLimitMin * 60 - 1; i++) nearly.get(Zone.YOUTUBE).addSecond(d);
+        GuardBrain full = inSession(nearly, Situation.TRANSIT, d);
+        T.eq("last second of the day", COUNT, full.tick(true, true, false, YOUTUBE, 6000, d));
+        T.eq("lock beats the session", SHOW_LOCK, full.tick(true, true, false, YOUTUBE, 7000, d));
     }
 }

@@ -138,11 +138,15 @@ public class GuardService extends AccessibilityService {
                 overlays.showGrace(brain.graceSecondsLeft(now), budget.isLocked(today));
                 break;
             case COUNT:
-                overlays.showPill(zone, budget.remainingSeconds(today));
+                int left = budget.remainingSeconds(today);
+                int session = brain.sessionSecondsLeft(now);
+                // Show whichever ends first: the session or the day's budget.
+                overlays.showPill(zone, session >= 0 ? Math.min(session, left) : left);
                 break;
             case SHOW_PAUSE:
                 overlays.showPause(zone, budget.remainingSeconds(today) / 60,
                         () -> brain.pauseAnswered(System.currentTimeMillis()),
+                        why -> brain.pauseAnswered(System.currentTimeMillis(), why),
                         this::goHome);
                 break;
             case SHOW_LOCK:

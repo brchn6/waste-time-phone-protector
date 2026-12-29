@@ -13,7 +13,10 @@ import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
+
+import java.util.function.Consumer;
 
 /**
  * The screens drawn over Brave: pause, lock, Shorts block, and the small
@@ -30,6 +33,7 @@ final class Overlays {
     private static final int MUTED = 0xFFB0B0B0;
     private static final int RED = 0xFFC62828;
     private static final int OK = 0xFF2E7D32;
+    private static final int BLUE = 0xFF1565C0;
     private static final int WARN = 0xFFF9A825;
 
     enum Mode { NONE, PAUSE, LOCK, BLOCKED }
@@ -49,12 +53,14 @@ final class Overlays {
 
     Mode mode() { return mode; }
 
-    void showPause(Zone zone, int remainingMin, Runnable onPass, Runnable onBored) {
+    void showPause(Zone zone, int remainingMin, Runnable onPass,
+                   Consumer<Situation> onSituation, Runnable onBored) {
         if (mode == Mode.PAUSE && fullZone == zone) return;
         hidePill();
         LinearLayout box = column();
         box.addView(text("Why are you here?", 28, FG));
         box.addView(text(remainingMin + " minutes of " + zone.label + " left today", 16, MUTED));
+        box.addView(situationRow(onSituation));
         TextView wait = text("Wait " + PAUSE_COUNTDOWN_S, 18, WARN);
         box.addView(wait);
         Button[] reasons = new Button[zone.reasons.length];
@@ -84,6 +90,23 @@ final class Overlays {
                 }
             }
         }, 1000);
+    }
+
+    /** One row of buttons that work at once, each for its own few minutes. */
+    private LinearLayout situationRow(Consumer<Situation> onSituation) {
+        LinearLayout row = new LinearLayout(svc);
+        for (Situation s : Situation.values()) {
+            Button b = button(s.emoji + "\n" + s.label + "\n" + s.minutes + " min", BLUE);
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            b.setPadding(dp(4), dp(8), dp(4), dp(8));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            lp.setMargins(dp(4), dp(12), dp(4), dp(4));
+            b.setLayoutParams(lp);
+            b.setOnClickListener(v -> { hideFull(); onSituation.accept(s); });
+            row.addView(b);
+        }
+        return row;
     }
 
     void showLock(Zone zone, Runnable onLeave) {
@@ -166,7 +189,10 @@ final class Overlays {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.CENTER);
-        frame.addView(content, lp);
+        // Scrolls when the screen is too short for the buttons (landscape).
+        ScrollView scroll = new ScrollView(svc);
+        scroll.addView(content);
+        frame.addView(scroll, lp);
         // Swallow touches so nothing reaches the page underneath.
         frame.setClickable(true);
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(
