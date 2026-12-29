@@ -24,8 +24,9 @@ import java.util.Locale;
 import java.util.Random;
 
 /**
- * Settings: protection status, today's minutes, the daily limit and a 7-day
- * history. Lowering the limit applies now; raising it applies from tomorrow.
+ * Settings: protection status, then one tab per zone (YouTube, Facebook,
+ * Marketplace) with today's minutes, the daily limit and a 7-day history.
+ * Lowering a limit applies now; raising it applies from tomorrow.
  */
 public class MainActivity extends Activity {
     private static final int GREEN = 0xFF2E7D32;
@@ -34,7 +35,8 @@ public class MainActivity extends Activity {
     private static final int GRAY = 0xFF757575;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private Budget budget;
+    private Budgets budgets;
+    private Zone zone = Zone.YOUTUBE;
     private ScrollView scroll;
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
@@ -52,7 +54,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        budget = new Budget(new PrefsStore(this));
+        budgets = new Budgets(new PrefsStore(this));
         handler.post(refresh);
     }
 
@@ -81,18 +83,37 @@ public class MainActivity extends Activity {
             root.addView(open);
         }
 
+        // One tab per zone: the colour is its state, a faded tab is not the one shown below.
+        LinearLayout tabs = new LinearLayout(this);
+        tabs.setPadding(0, dp(12), 0, 0);
+        for (Zone z : Zone.values()) {
+            Budget b = budgets.get(z);
+            TextView tab = chip(z.label + "\n" + (b.usedSeconds(today) / 60) + " / " + b.limitMinutes(today) + " min",
+                    b.isLocked(today) ? RED : GREEN);
+            tab.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            tab.setGravity(Gravity.CENTER);
+            tab.setAlpha(z == zone ? 1f : 0.45f);
+            tab.setOnClickListener(v -> { zone = z; render(); });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            lp.setMarginEnd(dp(6));
+            tabs.addView(tab, lp);
+        }
+        root.addView(tabs);
+
         // Today
+        Budget budget = budgets.get(zone);
         int used = budget.usedSeconds(today);
         int limit = budget.limitMinutes(today);
         boolean locked = budget.isLocked(today);
-        root.addView(header("Today"));
+        root.addView(header(zone.label + " today"));
         root.addView(text((used / 60) + " of " + limit + " min used", 34, 0));
         root.addView(progress(used, limit * 60, locked));
-        if (locked) root.addView(chip("YouTube locked until tomorrow", RED));
+        if (locked) root.addView(chip(zone.label + " locked until tomorrow", RED));
         else root.addView(text((limit - used / 60) + " min left", 15, 0));
 
         // Limit
-        root.addView(header("Daily limit"));
+        root.addView(header(zone.label + " daily limit"));
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         Button minus = new Button(this);
@@ -105,7 +126,7 @@ public class MainActivity extends Activity {
         minus.setOnClickListener(v -> { budget.requestLimit(shown - step(shown, false), LocalDate.now()); render(); });
         plus.setOnClickListener(v -> {
             int next = shown + step(shown, true);
-            if (Challenge.needed(next)) runChallenge(next, Challenge.make(new Random()), 0);
+            if (Challenge.needed(zone, next)) runChallenge(budget, next, Challenge.make(new Random()), 0);
             else { budget.requestLimit(next, LocalDate.now()); render(); }
         });
         row.addView(minus);
@@ -113,10 +134,12 @@ public class MainActivity extends Activity {
         row.addView(plus);
         root.addView(row);
         if (pending != null) root.addView(chip("From tomorrow: " + pending + " min (today stays " + limit + ")", AMBER));
-        root.addView(text("Lowering applies now. Raising applies from tomorrow.", 13, GRAY));
+        root.addView(text("Lowering applies now. Raising applies from tomorrow."
+                + (zone.puzzle ? " Above " + zone.defaultLimitMin + " min each step costs 3 solved problems."
+                               : " No puzzle for " + zone.label + "."), 13, GRAY));
 
         // History
-        root.addView(header("Last 7 days"));
+        root.addView(header(zone.label + ", last 7 days"));
         int[] days = budget.lastDaysMinutes(today, 7);
         int max = Math.max(1, limit);
         for (int d : days) max = Math.max(max, d);
@@ -213,11 +236,11 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * Above 20 minutes, each +5 step costs three solved problems in a row.
-     * A wrong answer starts over with a fresh set. The raise still applies
-     * from tomorrow, so today's lock never opens.
+     * Above a zone's default, each +5 step costs three solved problems in a
+     * row (zones with a puzzle only). A wrong answer starts over with a fresh
+     * set. The raise still applies from tomorrow, so today's lock never opens.
      */
-    private void runChallenge(int target, List<Challenge.Problem> set, int index) {
+    private void runChallenge(Budget budget, int target, List<Challenge.Problem> set, int index) {
         if (index == set.size()) {
             budget.requestLimit(target, LocalDate.now());
             render();
@@ -235,13 +258,13 @@ public class MainActivity extends Activity {
                 .setNegativeButton("Give up", null)
                 .setPositiveButton("Check", (d, w) -> {
                     if (p.check(answer.getText().toString())) {
-                        runChallenge(target, set, index + 1);
+                        runChallenge(budget, target, set, index + 1);
                     } else {
                         new AlertDialog.Builder(this)
                                 .setTitle("Wrong")
                                 .setMessage("The answer was " + p.answer + ". New problems, from the start.")
                                 .setPositiveButton("Try again", (d2, w2) ->
-                                        runChallenge(target, Challenge.make(new Random()), 0))
+                                        runChallenge(budget, target, Challenge.make(new Random()), 0))
                                 .setNegativeButton("Give up", null)
                                 .show();
                     }

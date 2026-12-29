@@ -4,6 +4,7 @@ package com.wastetimeprotector;
 public final class RunAll {
     public static void main(String[] args) {
         UrlRulesTest.run();
+        PageTrackerTest.run();
         BudgetTest.run();
         GuardBrainTest.run();
         ChallengeTest.run();

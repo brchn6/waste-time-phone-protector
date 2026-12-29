@@ -3,24 +3,27 @@ package com.wastetimeprotector;
 import java.time.LocalDate;
 
 /**
- * Daily YouTube budget. Seconds are stored per calendar day, so midnight
+ * Daily budget of one zone. Seconds are stored per calendar day, so midnight
  * resets the count by itself. Lowering the limit applies now; raising it
  * applies from tomorrow, so the lock cannot be escaped mid-day.
  */
 public final class Budget {
-    public static final int DEFAULT_LIMIT_MIN = 20;
     public static final int MIN_LIMIT = 1;
     public static final int MAX_LIMIT = 240;
 
-    private static final String LIMIT = "limit";
-    private static final String PENDING = "pending_limit";
-    private static final String PENDING_FROM = "pending_from";
-
     private final Store store;
+    private final Zone zone;
+    private final String LIMIT, PENDING, PENDING_FROM;
 
-    public Budget(Store store) { this.store = store; }
+    public Budget(Store store, Zone zone) {
+        this.store = store;
+        this.zone = zone;
+        LIMIT = zone.keyPrefix + "limit";
+        PENDING = zone.keyPrefix + "pending_limit";
+        PENDING_FROM = zone.keyPrefix + "pending_from";
+    }
 
-    private static String usedKey(LocalDate day) { return "used_" + day; }
+    private String usedKey(LocalDate day) { return zone.keyPrefix + "used_" + day; }
 
     public void addSecond(LocalDate today) {
         store.putInt(usedKey(today), usedSeconds(today) + 1);
@@ -38,7 +41,7 @@ public final class Budget {
             store.remove(PENDING);
             store.remove(PENDING_FROM);
         }
-        return store.getInt(LIMIT, DEFAULT_LIMIT_MIN);
+        return store.getInt(LIMIT, zone.defaultLimitMin);
     }
 
     public int remainingSeconds(LocalDate today) {

@@ -13,12 +13,18 @@ import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * The screens drawn over Brave: pause, lock, Shorts block, and the small
- * time-left pill. All are TYPE_ACCESSIBILITY_OVERLAY (no permission needed)
- * and never take focus, so Brave stays the active window underneath.
+ * pill (time left, or the grace countdown). All are
+ * TYPE_ACCESSIBILITY_OVERLAY (no permission needed) and never take focus, so
+ * Brave stays the active window underneath.
  */
 final class Overlays {
     static final int PAUSE_COUNTDOWN_S = 10;
@@ -29,15 +35,17 @@ final class Overlays {
     private static final int MUTED = 0xFFB0B0B0;
     private static final int RED = 0xFFC62828;
     private static final int OK = 0xFF2E7D32;
+    private static final int BLUE = 0xFF1565C0;
     private static final int WARN = 0xFFF9A825;
 
-    enum Mode { NONE, PAUSE, LOCK, SHORTS }
+    enum Mode { NONE, PAUSE, LOCK, BLOCKED }
 
     private final AccessibilityService svc;
     private final WindowManager wm;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private View full;
     private Mode mode = Mode.NONE;
+    private Zone fullZone;
     private TextView pill;
 
     Overlays(AccessibilityService svc) {
@@ -47,24 +55,29 @@ final class Overlays {
 
     Mode mode() { return mode; }
 
-    void showPause(int remainingMin, Runnable onPass, Runnable onBored) {
-        if (mode == Mode.PAUSE) return;
+    void showPause(Zone zone, int remainingMin, Runnable onPass,
+                   Consumer<Situation> onSituation, Runnable onBored) {
+        if (mode == Mode.PAUSE && fullZone == zone) return;
         hidePill();
         LinearLayout box = column();
         box.addView(text("Why are you here?", 28, FG));
-        box.addView(text(remainingMin + " minutes of YouTube left today", 16, MUTED));
+        box.addView(text(remainingMin + " minutes of " + zone.label + " left today", 16, MUTED));
         TextView wait = text("Wait " + PAUSE_COUNTDOWN_S, 18, WARN);
         box.addView(wait);
-        Button video = button("A specific video", OK);
-        Button creator = button("A creator I follow", OK);
+        // Everything that opens the site waits; only "Just bored" works at once.
+        List<Button> locked = new ArrayList<>();
+        box.addView(situationRow(onSituation, locked));
+        for (String reason : zone.reasons) {
+            Button b = button(reason, OK);
+            b.setOnClickListener(v -> { hideFull(); onPass.run(); });
+            box.addView(b);
+            locked.add(b);
+        }
         Button bored = button("Just bored", RED);
-        Button[] reasons = {video, creator};
-        for (Button b : reasons) { b.setEnabled(false); b.setAlpha(0.4f); box.addView(b); }
         box.addView(bored);
-        video.setOnClickListener(v -> { hideFull(); onPass.run(); });
-        creator.setOnClickListener(v -> { hideFull(); onPass.run(); });
         bored.setOnClickListener(v -> { hideFull(); onBored.run(); });
-        showFull(box, Mode.PAUSE);
+        for (Button b : locked) { b.setEnabled(false); b.setAlpha(0.4f); }
+        showFull(box, Mode.PAUSE, zone);
         final int[] left = {PAUSE_COUNTDOWN_S};
         handler.postDelayed(new Runnable() {
             @Override public void run() {
@@ -75,41 +88,68 @@ final class Overlays {
                     handler.postDelayed(this, 1000);
                 } else {
                     wait.setText("Pick your reason");
-                    for (Button b : reasons) { b.setEnabled(true); b.setAlpha(1f); }
+                    for (Button b : locked) { b.setEnabled(true); b.setAlpha(1f); }
                 }
             }
         }, 1000);
     }
 
-    void showLock(Runnable onLeave) {
-        if (mode == Mode.LOCK) return;
+    /** One row of buttons, each opening a session of its own few minutes; also added to {@code locked}. */
+    private LinearLayout situationRow(Consumer<Situation> onSituation, List<Button> locked) {
+        LinearLayout row = new LinearLayout(svc);
+        for (Situation s : Situation.values()) {
+            Button b = button(s.emoji + "\n" + s.label + "\n" + s.minutes + " min", BLUE);
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            b.setPadding(dp(4), dp(8), dp(4), dp(8));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            lp.setMargins(dp(4), dp(12), dp(4), dp(4));
+            b.setLayoutParams(lp);
+            b.setOnClickListener(v -> { hideFull(); onSituation.accept(s); });
+            row.addView(b);
+            locked.add(b);
+        }
+        return row;
+    }
+
+    void showLock(Zone zone, Runnable onLeave) {
+        if (mode == Mode.LOCK && fullZone == zone) return;
         hidePill();
         LinearLayout box = column();
-        box.addView(text("YouTube is locked until tomorrow", 26, FG));
+        box.addView(text(zone.label + " is locked until tomorrow", 26, FG));
         Button leave = button("Leave", RED);
         leave.setOnClickListener(v -> { hideFull(); onLeave.run(); });
         box.addView(leave);
-        showFull(box, Mode.LOCK);
+        showFull(box, Mode.LOCK, zone);
     }
 
-    void showShorts(Runnable onLeave) {
-        if (mode == Mode.SHORTS) return;
+    /** A page that could not be left with Back: Shorts or Reels. */
+    void showBlocked(String what, Zone zone, Runnable onLeave) {
+        if (mode == Mode.BLOCKED && fullZone == zone) return;
         hidePill();
         LinearLayout box = column();
-        box.addView(text("Shorts are blocked", 26, FG));
+        box.addView(text(what + " are blocked", 26, FG));
         Button leave = button("Leave", RED);
         leave.setOnClickListener(v -> { hideFull(); onLeave.run(); });
         box.addView(leave);
-        showFull(box, Mode.SHORTS);
+        showFull(box, Mode.BLOCKED, zone);
     }
 
-    void showPill(int remainingSeconds) {
+    void showPill(Zone zone, int remainingSeconds) {
+        String left = remainingSeconds >= 60 ? (remainingSeconds / 60) + "m" : remainingSeconds + "s";
+        setPill(zone.pillTag + left, remainingSeconds <= WARN_SECONDS ? RED : 0xCC333333, FG);
+    }
+
+    /** Countdown of the grace before the pause or the lock covers the page. */
+    void showGrace(int secondsLeft, boolean locked) {
+        setPill((locked ? "Lock in " : "Pause in ") + secondsLeft + "s", WARN, 0xFF000000);
+    }
+
+    private void setPill(String label, int bgColor, int textColor) {
         hideFull();
-        String label = remainingSeconds >= 60 ? (remainingSeconds / 60) + "m" : remainingSeconds + "s";
         if (pill == null) {
             pill = new TextView(svc);
             pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            pill.setTextColor(FG);
             pill.setPadding(dp(10), dp(4), dp(10), dp(4));
             WindowManager.LayoutParams p = new WindowManager.LayoutParams(
                     WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
@@ -123,9 +163,10 @@ final class Overlays {
             wm.addView(pill, p);
         }
         pill.setText(label);
+        pill.setTextColor(textColor);
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(12));
-        bg.setColor(remainingSeconds <= WARN_SECONDS ? RED : 0xCC333333);
+        bg.setColor(bgColor);
         pill.setBackground(bg);
     }
 
@@ -141,16 +182,20 @@ final class Overlays {
     private void hideFull() {
         if (full != null) { wm.removeView(full); full = null; }
         mode = Mode.NONE;
+        fullZone = null;
     }
 
-    private void showFull(View content, Mode m) {
+    private void showFull(View content, Mode m, Zone zone) {
         hideFull();
         FrameLayout frame = new FrameLayout(svc);
         frame.setBackgroundColor(BG);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.CENTER);
-        frame.addView(content, lp);
+        // Scrolls when the screen is too short for the buttons (landscape).
+        ScrollView scroll = new ScrollView(svc);
+        scroll.addView(content);
+        frame.addView(scroll, lp);
         // Swallow touches so nothing reaches the page underneath.
         frame.setClickable(true);
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(
@@ -162,6 +207,7 @@ final class Overlays {
         wm.addView(frame, p);
         full = frame;
         mode = m;
+        fullZone = zone;
     }
 
     private LinearLayout column() {
