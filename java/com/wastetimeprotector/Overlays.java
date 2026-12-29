@@ -62,7 +62,8 @@ final class Overlays {
         box.addView(text(remainingMin + " minutes of " + zone.label + " left today", 16, MUTED));
         box.addView(situationRow(onSituation));
         TextView wait = text("Wait " + PAUSE_COUNTDOWN_S, 18, WARN);
-        box.addView(wait);
+        // The wait is only for the reasons; the situations work at once.
+        if (zone.reasons.length > 0) box.addView(wait);
         Button[] reasons = new Button[zone.reasons.length];
         for (int i = 0; i < reasons.length; i++) {
             Button b = button(zone.reasons[i], OK);
@@ -76,6 +77,7 @@ final class Overlays {
         box.addView(bored);
         bored.setOnClickListener(v -> { hideFull(); onBored.run(); });
         showFull(box, Mode.PAUSE, zone);
+        if (reasons.length == 0) return;
         final int[] left = {PAUSE_COUNTDOWN_S};
         handler.postDelayed(new Runnable() {
             @Override public void run() {

@@ -7,7 +7,7 @@ package com.wastetimeprotector;
  * limit already on a phone survive the update.
  */
 public enum Zone {
-    YOUTUBE("", "YouTube", "", 25, true, true, "A specific video", "A creator I follow"),
+    YOUTUBE("", "YouTube", "", 25, true, true),
     /** Facebook outside Marketplace: the feed, groups, profiles. */
     FACEBOOK("fb_", "Facebook", "FB ", 25, true, true, "Something specific", "A person or a group"),
     /** Facebook Marketplace: more time, no pause, no puzzle. */
@@ -23,7 +23,7 @@ public enum Zone {
     public final boolean pause;
     /** Raising the limit above the default costs solved problems. */
     public final boolean puzzle;
-    /** The reasons offered on the pause screen. */
+    /** Reasons with a wait and no end, next to the situations; may be empty. */
     public final String[] reasons;
 
     Zone(String keyPrefix, String label, String pillTag, int defaultLimitMin, boolean pause,
